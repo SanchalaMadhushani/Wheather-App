@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Weather App</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; font-family: 'Poppins', sans-serif; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: linear-gradient(160deg, #0284c7 0%, #38bdf8 45%, #bae6fd 100%);
+      color: #fff;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+      position: relative;
+      overflow: hidden;
+    }
+    .sun-glow {
+      position: absolute;
+      top: -80px;
+      right: -80px;
+      width: 320px;
+      height: 320px;
+      background: radial-gradient(circle, rgba(253, 224, 71, 0.75), transparent 70%);
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .card {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      max-width: 440px;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      padding: 30px;
+      border-radius: 24px;
+      text-align: center;
+      box-shadow: 0 25px 50px rgba(3, 105, 161, 0.4);
+    }
+    .search-box { display: flex; gap: 8px; margin-bottom: 24px; }
+    input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 12px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      background: rgba(255, 255, 255, 0.2);
+      color: #fff;
+      font-size: 14px;
+      outline: none;
+    }
+    input::placeholder { color: #e0f2fe; }
+    button {
+      padding: 12px 18px;
+      border: none;
+      border-radius: 12px;
+      background: #facc15;
+      color: #0f172a;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.2s;
+    }
+    button:hover { transform: scale(1.04); }
+    .weather-icon { font-size: 56px; margin: 4px 0; }
+    h2 { margin: 0; font-size: 24px; font-weight: 600; }
+    .temp { font-size: 54px; font-weight: 700; line-height: 1.1; margin: 8px 0; }
+    .desc { font-size: 15px; text-transform: capitalize; color: #e0f2fe; margin-bottom: 20px; }
+    .details {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      background: rgba(255, 255, 255, 0.12);
+      padding: 14px;
+      border-radius: 16px;
+      font-size: 13px;
+    }
+    .detail-item span { display: block; font-size: 16px; font-weight: 700; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="sun-glow"></div>
+
+  <div class="card">
+    <div class="search-box">
+      <input type="text" id="cityInput" placeholder="Search city (e.g. Colombo)..." value="Colombo" />
+      <button onclick="getWeather()">Search</button>
+    </div>
+
+    <div class="weather-icon" id="weatherIcon">⛅</div>
+    <h2 id="cityName">Colombo</h2>
+    <div class="temp" id="temperature">29°C</div>
+    <div class="desc" id="description">Partly Cloudy</div>
+
+    <div class="details">
+      <div class="detail-item">Humidity <span id="humidity">78%</span></div>
+      <div class="detail-item">Wind Speed <span id="wind">15 km/h</span></div>
+    </div>
+  </div>
+
+  <script>
+    const API_KEY = "YOUR_API_KEY"; // Replace with your OpenWeatherMap API key
+
+    async function getWeather() {
+      const city = document.getElementById("cityInput").value.trim() || "Colombo";
+      const cityEl = document.getElementById("cityName");
+      const tempEl = document.getElementById("temperature");
+      const descEl = document.getElementById("description");
+      const humEl = document.getElementById("humidity");
+      const windEl = document.getElementById("wind");
+      const iconEl = document.getElementById("weatherIcon");
+
+      if (API_KEY === "YOUR_API_KEY") {
+        cityEl.textContent = city;
+        tempEl.textContent = "29°C";
+        descEl.textContent = "Partly Cloudy (Demo Mode)";
+        humEl.textContent = "78%";
+        windEl.textContent = "15 km/h";
+        iconEl.textContent = "⛅";
+        return;
+      }
+
+      try {
+        const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=metric&appid=${API_KEY}`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("City not found");
+        const data = await res.json();
+
+        cityEl.textContent = data.name;
+        tempEl.textContent = `${Math.round(data.main.temp)}°C`;
+        descEl.textContent = data.weather[0].description;
+        humEl.textContent = `${data.main.humidity}%`;
+        windEl.textContent = `${Math.round(data.wind.speed * 3.6)} km/h`;
+
+        const main = data.weather[0].main.toLowerCase();
+        iconEl.textContent = main.includes("rain") ? "🌧️" : main.includes("clear") ? "☀️" : "⛅";
+      } catch (err) {
+        descEl.textContent = "City not found";
+      }
+    }
+
+    getWeather();
+  </script>
+</body>
+</html>
