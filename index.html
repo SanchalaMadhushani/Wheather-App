@@ -85,27 +85,43 @@
   <div class="sun-glow"></div>
 
   <div class="card">
-    <div class="search-box">
-      <input type="text" id="cityInput" placeholder="Search city (e.g. Colombo)..." value="Colombo" />
-      <button onclick="getWeather()">Search</button>
-    </div>
+    <form class="search-box" onsubmit="handleSearch(event)">
+      <input type="text" id="cityInput" placeholder="Search city (e.g. Colombo, Kandy, Tokyo)..." value="Colombo" />
+      <button type="submit">Search</button>
+    </form>
 
     <div class="weather-icon" id="weatherIcon">⛅</div>
     <h2 id="cityName">Colombo</h2>
-    <div class="temp" id="temperature">29°C</div>
-    <div class="desc" id="description">Partly Cloudy</div>
+    <div class="temp" id="temperature">--°C</div>
+    <div class="desc" id="description">Loading...</div>
 
     <div class="details">
-      <div class="detail-item">Humidity <span id="humidity">78%</span></div>
-      <div class="detail-item">Wind Speed <span id="wind">15 km/h</span></div>
+      <div class="detail-item">Humidity <span id="humidity">--%</span></div>
+      <div class="detail-item">Wind Speed <span id="wind">-- km/h</span></div>
     </div>
   </div>
 
   <script>
-    const API_KEY = "YOUR_API_KEY"; // Replace with your OpenWeatherMap API key
+    function getWeatherInfo(code) {
+      if (code === 0) return { label: "Clear Sky", icon: "☀️" };
+      if ([1, 2].includes(code)) return { label: "Partly Cloudy", icon: "⛅" };
+      if (code === 3) return { label: "Overcast", icon: "☁️" };
+      if ([45, 48].includes(code)) return { label: "Foggy", icon: "🌫️" };
+      if ([51, 53, 55, 61, 63, 65, 80, 81, 82].includes(code)) return { label: "Rain", icon: "🌧️" };
+      if ([71, 73, 75, 77, 85, 86].includes(code)) return { label: "Snow", icon: "❄️" };
+      if ([95, 96, 99].includes(code)) return { label: "Thunderstorm", icon: "⛈️" };
+      return { label: "Weather", icon: "🌡️" };
+    }
 
-    async function getWeather() {
-      const city = document.getElementById("cityInput").value.trim() || "Colombo";
+    function handleSearch(event) {
+      event.preventDefault();
+      const query = document.getElementById("cityInput").value.trim();
+      if (query) {
+        getWeather(query);
+      }
+    }
+
+    async function getWeather(locationQuery = "Colombo") {
       const cityEl = document.getElementById("cityName");
       const tempEl = document.getElementById("temperature");
       const descEl = document.getElementById("description");
@@ -113,36 +129,45 @@
       const windEl = document.getElementById("wind");
       const iconEl = document.getElementById("weatherIcon");
 
-      if (API_KEY === "YOUR_API_KEY") {
-        cityEl.textContent = city;
-        tempEl.textContent = "29°C";
-        descEl.textContent = "Partly Cloudy (Demo Mode)";
-        humEl.textContent = "78%";
-        windEl.textContent = "15 km/h";
-        iconEl.textContent = "⛅";
-        return;
-      }
+      descEl.textContent = "Searching location...";
 
       try {
-        const url = `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&units=metric&appid=${API_KEY}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error("City not found");
-        const data = await res.json();
+        // 1. Convert location name into latitude & longitude
+        const geoRes = await fetch(
+          `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(locationQuery)}&count=1&language=en&format=json`
+        );
+        const geoData = await geoRes.json();
 
-        cityEl.textContent = data.name;
-        tempEl.textContent = `${Math.round(data.main.temp)}°C`;
-        descEl.textContent = data.weather[0].description;
-        humEl.textContent = `${data.main.humidity}%`;
-        windEl.textContent = `${Math.round(data.wind.speed * 3.6)} km/h`;
+        if (!geoData.results || geoData.results.length === 0) {
+          descEl.textContent = "Location not found. Try another city.";
+          tempEl.textContent = "--°C";
+          return;
+        }
 
-        const main = data.weather[0].main.toLowerCase();
-        iconEl.textContent = main.includes("rain") ? "🌧️" : main.includes("clear") ? "☀️" : "⛅";
+        const place = geoData.results[0];
+        const { latitude, longitude, name, country } = place;
+
+        // 2. Fetch live weather for that exact location
+        const weatherRes = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m`
+        );
+        const weatherData = await weatherRes.json();
+        const current = weatherData.current;
+        const info = getWeatherInfo(current.weather_code);
+
+        cityEl.textContent = country ? `${name}, ${country}` : name;
+        tempEl.textContent = `${Math.round(current.temperature_2m)}°C`;
+        descEl.textContent = info.label;
+        humEl.textContent = `${Math.round(current.relative_humidity_2m)}%`;
+        windEl.textContent = `${Math.round(current.wind_speed_10m)} km/h`;
+        iconEl.textContent = info.icon;
       } catch (err) {
-        descEl.textContent = "City not found";
+        descEl.textContent = "Could not load weather data.";
+        tempEl.textContent = "--°C";
       }
     }
 
-    getWeather();
+    getWeather("Colombo");
   </script>
 </body>
 </html>
